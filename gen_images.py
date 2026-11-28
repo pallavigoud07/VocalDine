@@ -1,0 +1,41 @@
+"""Generates illustrated dish art (static/images/<slug>.svg). Run: python gen_images.py"""
+import random
+random.seed(11)
+r = random.uniform
+def svg(bg1, bg2, body):
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{bg1}"/><stop offset="1" stop-color="{bg2}"/></linearGradient>
+<radialGradient id="pl"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#efe1d2"/></radialGradient>
+<radialGradient id="gold"><stop offset="0" stop-color="#f9d78a"/><stop offset="1" stop-color="#d4882a"/></radialGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient>
+<filter id="sh"><feGaussianBlur stdDeviation="8"/></filter></defs>
+<rect width="640" height="400" fill="url(#bg)"/>{body}</svg>'''
+def plate(): return '<ellipse cx="322" cy="262" rx="250" ry="132" fill="#000" opacity=".16" filter="url(#sh)"/><ellipse cx="320" cy="238" rx="250" ry="140" fill="url(#pl)"/><ellipse cx="320" cy="238" rx="200" ry="108" fill="none" stroke="#e6d4c2" stroke-width="3"/>'
+def bowl(x, y, inner, extra=""): return f'<ellipse cx="{x}" cy="{y+6}" rx="50" ry="26" fill="#000" opacity=".15"/><ellipse cx="{x}" cy="{y}" rx="48" ry="28" fill="#fff" stroke="#eadccd" stroke-width="3"/><ellipse cx="{x}" cy="{y+2}" rx="38" ry="20" fill="{inner}"/>{extra}'
+def dots(n, cx, cy, rx, ry, cols, w=(3, 7), h=(2, 4)):
+    o = ""
+    for _ in range(n):
+        import math
+        a, d = r(0, 6.28), r(0, 1) ** .5
+        x, y = cx + math.cos(a) * rx * d, cy + math.sin(a) * ry * d
+        o += f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r(*w):.1f}" ry="{r(*h):.1f}" fill="{random.choice(cols)}" transform="rotate({r(0,180):.0f} {x:.0f} {y:.0f})"/>'
+    return o
+chut = bowl(110, 105, "#f4f1e6", '<circle cx="100" cy="100" r="3" fill="#4d9b4b"/><circle cx="122" cy="108" r="3" fill="#4d9b4b"/><circle cx="112" cy="96" r="2.5" fill="#c64a2c"/>') + bowl(530, 105, "#c7452f") + bowl(545, 318, "#b86a24", '<circle cx="530" cy="318" r="4" fill="#d9a441"/><circle cx="556" cy="322" r="4" fill="#6aa84f"/>')
+spots = lambda cx, cy, rx, ry: dots(46, cx, cy, rx, ry, ["#a45a16", "#c27a22", "#8c4a10"], (3, 8), (2, 5)).replace('/>', ' opacity=".4"/>')
+I = {}
+I["masala_dosa"] = svg("#fff1dc", "#ffe0c2", plate() + chut + '<ellipse cx="320" cy="232" rx="215" ry="66" fill="url(#gold)" transform="rotate(-10 320 232)"/>' + spots(320, 232, 190, 50) + '<path d="M120 270 Q320 190 520 190" fill="none" stroke="#b8701c" stroke-width="3" opacity=".5"/>' + '<ellipse cx="205" cy="226" rx="48" ry="22" fill="#f3c93f" transform="rotate(-10 205 226)"/>' + dots(18, 205, 226, 42, 16, ["#f7dd6b", "#e8b92e", "#7ab648"], (4, 8), (3, 5)))
+I["plain_dosa"] = svg("#fff4e2", "#fde3c4", plate() + chut + '<ellipse cx="320" cy="238" rx="188" ry="102" fill="url(#gold)"/>' + spots(320, 238, 165, 85) + '<ellipse cx="320" cy="238" rx="188" ry="102" fill="none" stroke="#b8701c" stroke-width="3" opacity=".35"/>')
+idl = ""
+for x, y in [(235, 238), (330, 214), (420, 242)]:
+    idl += f'<ellipse cx="{x}" cy="{y+14}" rx="64" ry="20" fill="#000" opacity=".12"/><ellipse cx="{x}" cy="{y}" rx="62" ry="44" fill="#f7f2ea"/><ellipse cx="{x}" cy="{y-8}" rx="56" ry="32" fill="#fff"/><ellipse cx="{x-18}" cy="{y-18}" rx="18" ry="8" fill="#fff" opacity=".9"/><path d="M{x-58} {y+4} Q{x} {y+18} {x+58} {y+4}" fill="none" stroke="#e5dccf" stroke-width="3"/>'
+I["idli"] = svg("#eaf7ee", "#fff1df", plate() + bowl(110, 105, "#b5651d", '<circle cx="100" cy="102" r="4" fill="#d9a441"/><circle cx="124" cy="110" r="4" fill="#6aa84f"/>') + bowl(530, 105, "#8fc46a") + bowl(545, 318, "#f4f1e6") + idl)
+I["veg_biryani"] = svg("#fff0d8", "#ffe6c7", plate() + bowl(535, 110, "#fbf6ea", '<ellipse cx="522" cy="108" rx="6" ry="3" fill="#7bb661"/>') + '<ellipse cx="320" cy="215" rx="175" ry="92" fill="#f0b94f"/>' + dots(330, 320, 205, 160, 80, ["#fff1c2", "#f2c35b", "#e9a53a", "#fffbe6"], (5, 9), (1.5, 2.5)) + dots(26, 320, 205, 140, 66, ["#f08a2d"], (5, 7), (3, 4)) + dots(30, 320, 200, 140, 66, ["#5fa044"], (3, 5), (3, 5)) + dots(22, 320, 195, 130, 60, ["#7a3b12"], (4, 7), (1.5, 2.5)) + '<ellipse cx="320" cy="150" rx="26" ry="11" fill="#4f9a3f" transform="rotate(-25 320 150)"/>')
+I["paneer_butter_masala"] = svg("#ffe9d6", "#ffd9bd", '<ellipse cx="130" cy="305" rx="95" ry="52" fill="#e9c58c"/><ellipse cx="128" cy="298" rx="88" ry="46" fill="#f3d8a6"/>' + dots(40, 128, 298, 70, 32, ["#c98a3a"], (3, 6), (2, 4)).replace('/>', ' opacity=".35"/>') + '<ellipse cx="338" cy="292" rx="165" ry="60" fill="#000" opacity=".15" filter="url(#sh)"/><ellipse cx="338" cy="232" rx="165" ry="100" fill="#fff" stroke="#eadccd" stroke-width="4"/><ellipse cx="338" cy="238" rx="144" ry="84" fill="#e8742c"/><ellipse cx="338" cy="238" rx="144" ry="84" fill="url(#gold)" opacity=".35"/><path d="M230 240 Q290 190 340 245 T450 230" fill="none" stroke="#fff4e0" stroke-width="12" stroke-linecap="round" opacity=".9"/>' + "".join(f'<rect x="{x}" y="{y}" width="40" height="34" rx="7" fill="#fff0cc" stroke="#e9cf94" stroke-width="2" transform="rotate({a} {x+20} {y+17})"/>' for x, y, a in [(268, 215, -12), (340, 245, 10), (385, 205, 24), (300, 262, 6), (330, 188, -20)]) + '<rect x="405" y="250" width="26" height="18" rx="4" fill="#ffe27a"/>' + dots(22, 338, 238, 110, 55, ["#4f9a3f", "#6bb34f"], (2, 4), (2, 3)))
+I["veg_fried_rice"] = svg("#fdf3dc", "#e9f6e4", plate() + '<ellipse cx="320" cy="215" rx="170" ry="88" fill="#e2b66b"/>' + dots(340, 320, 208, 155, 76, ["#fff1c9", "#e6bf7a", "#d7a352", "#fff9e5"], (5, 9), (1.5, 2.5)) + dots(28, 320, 200, 135, 62, ["#f08a2d"], (4, 6), (3, 4)) + dots(24, 320, 200, 135, 62, ["#5fa044"], (6, 10), (1.5, 2.5)) + dots(18, 320, 195, 125, 56, ["#b8d77a"], (4, 6), (4, 5)) + '<ellipse cx="320" cy="145" rx="22" ry="10" fill="#4f9a3f"/>')
+def glass(liquid, body, top):
+    return ('<ellipse cx="320" cy="360" rx="130" ry="22" fill="#000" opacity=".15" filter="url(#sh)"/>' + f'<path d="M232 70 L408 70 L388 345 Q320 366 252 345 Z" fill="#fff" opacity=".5"/>{liquid}' + body + '<path d="M232 70 L408 70 L388 345 Q320 366 252 345 Z" fill="url(#glass)" stroke="#fff" stroke-width="3" opacity=".8"/>' + top)
+ice = "".join(f'<rect x="{x}" y="{y}" width="46" height="46" rx="9" fill="#fff" opacity=".45" transform="rotate({a} {x+23} {y+23})"/>' for x, y, a in [(262, 140, 14), (322, 120, -10), (300, 205, 26), (350, 190, 8)])
+I["cold_coffee"] = svg("#f6ebe0", "#e6f3e6", glass('<path d="M240 125 L400 125 L388 345 Q320 366 252 345 Z" fill="#6b4329"/><path d="M240 125 L400 125 L397 190 L243 190 Z" fill="#a67a55"/>', ice, '<path d="M236 70 Q240 20 320 14 Q400 20 404 70 Z" fill="#fff8ee"/><path d="M262 60 Q320 30 378 60" fill="none" stroke="#5b3622" stroke-width="7" stroke-linecap="round"/><rect x="352" y="-10" width="12" height="190" rx="5" fill="#e9483f" transform="rotate(12 358 80)"/>') + "".join(f'<ellipse cx="{x}" cy="{y}" rx="13" ry="8" fill="#4a2a17" transform="rotate({a} {x} {y})"/><path d="M{x-9} {y} L{x+9} {y}" stroke="#2c180d" stroke-width="1.5" transform="rotate({a} {x} {y})"/>' for x, y, a in [(160, 330, 20), (180, 305, -30), (480, 325, 35), (500, 300, -15)]))
+I["mango_juice"] = svg("#fff2cf", "#ffe4cf", glass('<path d="M240 105 L400 105 L388 345 Q320 366 252 345 Z" fill="#f9b52a"/><path d="M240 105 L400 105 L395 210 L245 210 Z" fill="#fcd25c"/>', ice.replace(".45", ".3"), '<rect x="352" y="-10" width="12" height="190" rx="5" fill="#59b35f" transform="rotate(10 358 80)"/><path d="M372 60 A44 44 0 0 1 430 100 L395 102 Z" fill="#f59a1c" stroke="#e57f0f" stroke-width="3"/>') + '<ellipse cx="500" cy="300" rx="58" ry="50" fill="#f6a021" transform="rotate(-20 500 300)"/><ellipse cx="485" cy="285" rx="22" ry="14" fill="#ffd36b" opacity=".7" transform="rotate(-25 485 285)"/><ellipse cx="510" cy="325" rx="30" ry="20" fill="#e8552b" opacity=".35"/><path d="M505 252 Q540 220 565 238 Q535 258 505 252Z" fill="#4e9e45"/><ellipse cx="150" cy="320" rx="26" ry="12" fill="#4f9a3f" transform="rotate(-25 150 320)"/>')
+for k, v in I.items(): open(f"static/images/{k}.svg", "w").write(v)
+print(len(I), "images written")

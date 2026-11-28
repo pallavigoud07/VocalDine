@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VocalDine — Speak. Connect. Dine.</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
+<nav><div class="brand"><span class="logo">🎙️</span><div>VocalDine<small>SPEAK. CONNECT. DINE.</small></div></div><a class="link" href="/kitchen">👨‍🍳 Kitchen Dashboard</a></nav>
+<main>
+<section class="hero"><h1>Welcome to VocalDine 👋</h1><p>Order your favourite South Indian dishes just by speaking — in your own language. Pick a language, tap the mic and tell us what you'd like.</p>
+<div class="chips" id="langs"></div><div class="chips" id="more-langs"></div></section>
+<div class="layout"><div>
+<section class="card voice"><h2>💬 Talk to VocalDine</h2><p class="hint" id="lang-hint"></p>
+<button class="mic" id="mic" aria-label="Start or stop listening">🎙️</button>
+<label class="hint" style="display:block;margin-top:8px"><input type="checkbox" id="hf" checked> Hands-free conversation (assistant listens again after it speaks)</label>
+<label class="hint" style="display:block;margin-top:4px"><input type="checkbox" id="vo"> Use online voice if my device has no Telugu/Hindi voice (needs internet)</label>
+<p id="mic-state" class="hint" style="margin:10px 0 0">Tap the mic and speak your order</p>
+<p class="hint" style="margin:8px 0 0">Talk naturally: “one masala dosa” → then just say “extra spicy” or “no onions” · “cold coffee, extra sugar” · “what do you recommend?” · “make it three” · “that’s all”. <br><small>Rule-based assistant running locally — no external AI service.</small></p><div class="chat" id="chat" aria-live="polite"></div><div class="heard" id="heard"></div><div class="chips" id="qr" style="justify-content:center"></div><div class="err" id="err"></div>
+<div style="margin-top:10px"><button class="btn ghost" id="retry" style="display:none">↻ Retry</button></div>
+<form class="typed" id="typed"><input id="typed-in" placeholder="Or type: two masala dosa and one cold coffee"><button class="btn">Send</button></form>
+</section>
+<section><h2 style="margin-bottom:10px">Our Menu</h2><div class="filters" id="filters"></div><div class="grid" id="menu"></div></section>
+</div>
+<aside class="cartbox"><div class="card"><h2>🛒 Your Cart</h2><div id="cart"></div></div></aside></div>
+</main>
+<div class="modal" id="modal"><div class="card"><h2>Confirm your order</h2><div id="summary"></div>
+<div class="row"><button class="btn ghost" id="cancel-order">Cancel Order</button><button class="btn" id="confirm-order">Confirm Order</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="{{ url_for('static', filename='voice.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script></body></html>

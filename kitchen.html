@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VocalDine Kitchen</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
+<nav><div class="brand"><span class="logo">🎙️</span><div>VocalDine<small>KITCHEN DASHBOARD</small></div></div><a class="link" href="/">🍽️ Customer Page</a></nav>
+<main><h1>Incoming Orders</h1><p class="hint">Auto-refreshes every 4 seconds · <span id="upd"></span></p>
+<div class="card" style="padding:16px"><div class="row" style="flex-wrap:wrap"><div><b>🎙️ Kitchen voice (speaking &amp; commands)</b><div class="hint" id="khint"></div></div>
+<div style="display:flex;gap:8px"><select id="klang" onchange="langChanged()" style="padding:8px;border-radius:99px;border:2px solid var(--peach);font:inherit"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="te-IN">తెలుగు</option></select><button class="btn" id="kmic" onclick="kmic()">🎙️ Speak</button></div></div>
+<div class="hint" id="vstat" style="margin-top:8px"></div>
+<label class="hint" style="display:block;margin-top:6px"><input type="checkbox" id="vo" onchange="VD.setOnline(this.checked);vstat()"> Use online voice when this device has no voice for the language (needs internet)</label>
+<div class="say" id="kheard" style="display:none"></div></div>
+<button class="sound" id="snd" onclick="toggleSound()">🔕 Voice alerts off — click to enable</button>
+<div class="stats" id="stats"></div><div class="filters" id="filters"></div><div class="cols" id="orders"></div></main>
+<script src="{{ url_for('static', filename='voice.js') }}"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NEXT={Pending:'Preparing',Preparing:'Ready',Ready:'Completed'},ALL=['All','Pending','Preparing','Ready','Completed'];
+let orders=[],f='All',seen=null,soundOn=false,menu=[],labels={};
+//PARSE-START
+const SYN={Preparing:['preparing','prepare','cooking','start','in progress','తయారీ','తయారవుతోంది','తయారు','వండు','ప్రిపేరింగ్','ప్రిపేర్','స్టార్ట్','మొదలు','प्रिपेयरिंग','प्रिपेयर','तैयार हो रह','तैयारी','बन रहा','बना रहे','शुरू','स्टार्ट'],
+ Ready:['ready','రెడీ','సిద్ధం','సిద్ధంగా','తయారైంది','తయారైనది','तैयार','रेडी'],
+ Completed:['completed','complete','done','delivered','finished','served','కంప్లీట్','పూర్తి','పూర్తయింది','అయిపోయింది','డెలివరీ','డన్','पूरा','पूर्ण','डन','डिलीवर','कंप्लीट','कम्प्लीट','खत्म']};
+const KN={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,
+ 'ఒకటి':1,'రెండు':2,'మూడు':3,'నాలుగు':4,'ఐదు':5,'ఆరు':6,'ఏడు':7,'ఎనిమిది':8,'తొమ్మిది':9,'పది':10,'పదకొండు':11,'పన్నెండు':12,'పదమూడు':13,'పద్నాలుగు':14,'పధ్నాలుగు':14,'పదిహేను':15,'పదహారు':16,'పదిహేడు':17,'పద్దెనిమిది':18,'పంతొమ్మిది':19,'ఇరవై':20,
+ 'एक':1,'दो':2,'तीन':3,'चार':4,'पांच':5,'पाँच':5,'छह':6,'छः':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11,'बारह':12,'तेरह':13,'चौदह':14,'पंद्रह':15,'सोलह':16,'सत्रह':17,'अठारह':18,'उन्नीस':19,'बीस':20};
+const ascii=t=>t.replace(/[\u0966-\u096F]/g,c=>c.charCodeAt(0)-0x0966).replace(/[\u0C66-\u0C6F]/g,c=>c.charCodeAt(0)-0x0C66);
+function orderNo(t){const m=t.match(/\d+/);if(m)return +m[0];for(const w of t.split(/\s+/)){if(KN[w])return KN[w];for(const k in KN)if(k.length>=3&&!/^[a-z]+$/.test(k)&&w.startsWith(k))return KN[k]}return null}
+function parseK(raw){const t=ascii(raw.toLowerCase()),n=orderNo(t);
+ if(/\bread\b|\brepeat\b|पढ|प\u095d|చదువ|చదవ|రీడ్|रीड|सुनाओ|చెప్పు/.test(t))return{type:'read',n};
+ for(const st of ['Preparing','Ready','Completed'])if(SYN[st].some(w=>t.includes(w)))return{type:'status',n,st};
+ return{type:'unknown'}}
+//PARSE-END
+const SN={en:['','one','two','three','four','five','six','seven','eight','nine','ten'],te:['','ఒక','రెండు','మూడు','నాలుగు','ఐదు','ఆరు','ఏడు','ఎనిమిది','తొమ్మిది','పది'],hi:['','एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस']};
+const KT={
+ en:{order:'New order number {id}. {items}.{instr} Total {total} rupees.',instr:' Special instructions: {x}.',status:'Order {id} is now {s}.',stt:'Status {s}.',st:{Pending:'pending',Preparing:'preparing',Ready:'ready',Completed:'completed'},nf:'Order {id} not found.',which:'Which order number?',none:'No active orders.',active:'You have {n} active orders.',unk:'Sorry, I did not understand. Say for example: order 5 ready.',on:'Kitchen voice alerts enabled.',new:'New order.',hint:'Say “order 5 preparing”, “order 5 ready”, “order 5 completed”, “read order 5” or “read pending orders”'},
+ te:{order:'కొత్త ఆర్డర్ నంబర్ {id}. {items}.{instr} మొత్తం {total} రూపాయలు.',instr:' ప్రత్యేక సూచనలు: {x}.',status:'ఆర్డర్ {id} ఇప్పుడు {s}.',stt:'స్థితి {s}.',st:{Pending:'పెండింగ్',Preparing:'తయారవుతోంది',Ready:'సిద్ధంగా ఉంది',Completed:'పూర్తయింది'},nf:'ఆర్డర్ {id} కనబడలేదు.',which:'ఏ ఆర్డర్ నంబర్?',none:'యాక్టివ్ ఆర్డర్లు లేవు.',active:'మీకు {n} యాక్టివ్ ఆర్డర్లు ఉన్నాయి.',unk:'క్షమించండి, అర్థం కాలేదు. ఉదాహరణకు: ఆర్డర్ 5 రెడీ.',on:'కిచెన్ వాయిస్ అలర్ట్స్ ఆన్ అయ్యాయి.',new:'కొత్త ఆర్డర్.',hint:'ఉదా: “ఆర్డర్ 5 తయారీ”, “ఆర్డర్ 5 రెడీ”, “ఆర్డర్ 5 పూర్తి”, “ఆర్డర్ 5 చదువు”'},
+ hi:{order:'नया ऑर्डर नंबर {id}। {items}।{instr} कुल {total} रुपये।',instr:' विशेष निर्देश: {x}।',status:'ऑर्डर {id} अब {s} है।',stt:'स्थिति {s}।',st:{Pending:'लंबित',Preparing:'तैयारी में',Ready:'तैयार',Completed:'पूरा हो गया'},nf:'ऑर्डर {id} नहीं मिला।',which:'कौन सा ऑर्डर नंबर?',none:'कोई सक्रिय ऑर्डर नहीं।',active:'आपके पास {n} सक्रिय ऑर्डर हैं।',unk:'माफ़ कीजिए, समझ नहीं आया। उदाहरण: ऑर्डर 5 तैयार।',on:'किचन वॉयस अलर्ट चालू हो गए।',new:'नया ऑर्डर।',hint:'उदा: “ऑर्डर 5 तैयारी”, “ऑर्डर 5 तैयार”, “ऑर्डर 5 पूरा”, “ऑर्डर 5 पढ़ो”'}};
+const fmt=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
+const klang=()=>$('klang').value,kl=()=>klang().split('-')[0];
+const nm=(en,L)=>{const m=menu.find(x=>x.name===en);return m&&L!=='en'?(m.names[L]||en):en};
+const lnote=(n,L)=>n.split(', ').map(x=>{const k=Object.keys(labels.en||{}).find(k=>labels.en[k]===x);return k&&labels[L]?labels[L][k]||x:x}).join(', ');
+const itemText=(i,L)=>`${i.quantity<=10?SN[L][i.quantity]:i.quantity} ${nm(i.name,L)}${i.notes?' ('+lnote(i.notes,L)+')':''}`;
+const orderText=(o,L)=>fmt(KT[L].order,{id:o.id,items:o.items.map(i=>itemText(i,L)).join(', '),instr:o.instructions?fmt(KT[L].instr,{x:o.instructions}):'',total:o.total});
+const statusText=(o,L)=>fmt(KT[L].stt,{s:KT[L].st[o.status]});
+/* speak in the chosen language; if the device has no voice for it, fall back to English so it is never silent */
+async function speakK(build){let r=await VD.speak(build(kl()),klang());
+ if(!r&&kl()!=='en'){$('vstat').textContent='⚠️ No voice available for this language — speaking in English instead';r=await VD.speak(build('en'),'en-IN')}return r}
+async function vstat(){const r=await VD.has(klang());$('vstat').textContent=r?(r.kind==='device'?'🔊 Voice: '+r.name:'☁️ No device voice for this language — using the online voice (internet needed)'):'⚠️ No voice installed for this language — it will speak in English (turn on the online-voice option, or install a '+klang()+' voice in your OS settings)'}
+function langChanged(){$('khint').textContent=KT[kl()].hint;try{localStorage.setItem('klang',klang())}catch(e){}vstat()}
+async function load(){try{const r=await fetch('/api/orders');orders=await r.json();$('upd').textContent='updated '+new Date().toLocaleTimeString();announce();draw()}catch(e){$('upd').textContent='connection problem — retrying'}}
+async function setStatus(id,status,viaVoice){const r=await fetch(`/api/orders/${id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+ if(r.ok){await load();if(soundOn||viaVoice)speakK(L=>fmt(KT[L].status,{id,s:KT[L].st[status]}));return true}
+ if(viaVoice)speakK(L=>fmt(KT[L].nf,{id}));else alert('Could not update status');return false}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.4);o.start();o.stop(a.currentTime+.4)}catch(e){}}
+function announce(){const ids=new Set(orders.map(o=>o.id));if(seen===null){seen=ids;return}
+ const fresh=orders.filter(o=>!seen.has(o.id)).reverse();seen=ids;if(!fresh.length||!soundOn)return;beep();setTimeout(()=>speakK(L=>fresh.map(o=>orderText(o,L)).join(' ')),500)}
+function toggleSound(){soundOn=!soundOn;const b=$('snd');b.classList.toggle('on',soundOn);b.textContent=soundOn?'🔔 Voice alerts on — click to mute':'🔕 Voice alerts off — click to enable';if(soundOn){beep();speakK(L=>KT[L].on)}else VD.stop()}
+function replay(id){const o=orders.find(x=>x.id===id);if(o)speakK(L=>orderText(o,L)+' '+statusText(o,L))}
+async function kcommand(raw){const c=parseK(raw);
+ if(c.type==='read'){if(c.n){const o=orders.find(x=>x.id===c.n);speakK(L=>o?orderText(o,L)+' '+statusText(o,L):fmt(KT[L].nf,{id:c.n}))}
+  else{const act=orders.filter(o=>o.status==='Pending'||o.status==='Preparing');speakK(L=>act.length?fmt(KT[L].active,{n:act.length})+' '+act.map(o=>orderText(o,L)+' '+statusText(o,L)).join(' '):KT[L].none)}return}
+ if(c.type==='status'){if(!c.n){speakK(L=>KT[L].which);return}await setStatus(c.n,c.st,true);return}
+ speakK(L=>KT[L].unk)}
+let krec=null,klive=false;
+function kmic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,box=$('kheard'),b=$('kmic');box.style.display='block';
+ if(!SR){box.textContent='Speech recognition is not supported in this browser — use Chrome or Edge, or tap the status buttons.';return}
+ if(klive){krec.stop();return}
+ krec=new SR();krec.lang=klang();krec.interimResults=true;let last='',err=false;
+ krec.onstart=()=>{klive=true;b.textContent='⏹️ Listening…';box.textContent='Listening…'};
+ krec.onresult=e=>{last='';for(const r of e.results)last+=r[0].transcript;box.textContent='🎙️ '+last};
+ krec.onerror=e=>{err=true;box.textContent={'not-allowed':'Microphone permission denied.','no-speech':'Did not hear anything — try again.','network':'Speech service unreachable (needs internet in Chrome).','language-not-supported':'This browser does not support speech recognition for '+klang()+'.','audio-capture':'No microphone found.'}[e.error]||'Speech error: '+e.error};
+ krec.onend=()=>{klive=false;b.textContent='🎙️ Speak';if(last&&!err){box.textContent='🎙️ '+last;kcommand(last)}};
+ try{krec.start()}catch(e){box.textContent='Could not start microphone: '+e.message}}
+function draw(){const c=s=>orders.filter(o=>o.status==s).length;
+$('stats').innerHTML=ALL.slice(1).map(s=>`<div class="stat"><b>${c(s)}</b>${s}</div>`).join('');
+$('filters').innerHTML=ALL.map(s=>`<button class="chip ${f==s?'on':''}" onclick="f='${s}';draw()">${s}</button>`).join('');
+const list=orders.filter(o=>f=='All'||o.status==f);
+$('orders').innerHTML=list.length?list.map(o=>`<div class="order ${o.status}"><div class="row"><h3>Order #${o.id}</h3><span class="badge ${o.status}">${o.status}</span></div>
+<p class="hint">🕒 ${esc(o.created_at)} <button class="mini" onclick="replay(${o.id})">🔊 Read aloud</button></p>${o.instructions?`<div class="say">📝 <b>Instructions:</b> ${esc(o.instructions)}</div>`:''}${o.items.map(i=>`<div class="line"><b>${i.quantity}×</b> ${esc(i.name)} <span style="float:right">₹${i.quantity*i.unit_price}</span>${i.notes?`<small>${esc(i.notes)}</small>`:''}</div>`).join('')}
+<div class="total"><span>Total</span><span>₹${o.total}</span></div>
+${NEXT[o.status]?`<button class="btn" style="width:100%" onclick="setStatus(${o.id},'${NEXT[o.status]}')">Mark as ${NEXT[o.status]}</button>`:'<p class="hint" style="text-align:center">✔ Done</p>'}</div>`).join(''):'<div class="empty">No orders here yet. New orders appear automatically 🍽️</div>'}
+(async()=>{try{menu=await (await fetch('/api/menu')).json();labels=await (await fetch('/api/labels/all')).json()}catch(e){}
+ try{const s=localStorage.getItem('klang');if(s)$('klang').value=s}catch(e){}
+ $('vo').checked=VD.online();langChanged();load();setInterval(load,4000)})();
+</script></body></html>

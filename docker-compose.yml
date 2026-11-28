@@ -1,0 +1,10 @@
+services:
+  vocaldine:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - vocaldine-data:/app/data
+    restart: unless-stopped
+volumes:
+  vocaldine-data:
