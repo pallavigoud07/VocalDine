@@ -56,6 +56,7 @@ HTML/CSS/JavaScript · Python Flask · SQLite · Web Speech API (recognition) ·
 ```bash
 docker compose up --build
 ```
+press v then press enter.
 Open http://localhost:5000 (customer) and http://localhost:5000/kitchen (kitchen). Data persists in a Docker volume.
 
 ## Run locally
